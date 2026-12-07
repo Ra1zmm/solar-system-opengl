@@ -1,0 +1,996 @@
+% Options for packages loaded elsewhere
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{hyphens}{url}
+\PassOptionsToPackage{dvipsnames,svgnames,x11names}{xcolor}
+%
+\documentclass[
+  10pt,
+]{article}
+\usepackage{amsmath,amssymb}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{textcomp} % provide euro and other symbols
+\else % if luatex or xetex
+  \usepackage{unicode-math} % this also loads fontspec
+  \defaultfontfeatures{Scale=MatchLowercase}
+  \defaultfontfeatures[\rmfamily]{Ligatures=TeX,Scale=1}
+\fi
+\usepackage{lmodern}
+\ifPDFTeX\else
+  % xetex/luatex font selection
+  \setmainfont[]{DejaVuSerif}
+  \setsansfont[]{DejaVuSans}
+  \setmonofont[Scale=0.82]{DejaVuSansMono}
+\fi
+% Use upquote if available, for straight quotes in verbatim environments
+\IfFileExists{upquote.sty}{\usepackage{upquote}}{}
+\IfFileExists{microtype.sty}{% use microtype if available
+  \usepackage[]{microtype}
+  \UseMicrotypeSet[protrusion]{basicmath} % disable protrusion for tt fonts
+}{}
+\makeatletter
+\@ifundefined{KOMAClassName}{% if non-KOMA class
+  \IfFileExists{parskip.sty}{%
+    \usepackage{parskip}
+  }{% else
+    \setlength{\parindent}{0pt}
+    \setlength{\parskip}{6pt plus 2pt minus 1pt}}
+}{% if KOMA class
+  \KOMAoptions{parskip=half}}
+\makeatother
+\usepackage{xcolor}
+\usepackage[margin=2.1cm]{geometry}
+\usepackage{longtable,booktabs,array}
+\usepackage{calc} % for calculating minipage widths
+% Correct order of tables after \paragraph or \subparagraph
+\usepackage{etoolbox}
+\makeatletter
+\patchcmd\longtable{\par}{\if@noskipsec\mbox{}\fi\par}{}{}
+\makeatother
+% Allow footnotes in longtable head/foot
+\IfFileExists{footnotehyper.sty}{\usepackage{footnotehyper}}{\usepackage{footnote}}
+\makesavenoteenv{longtable}
+\usepackage{graphicx}
+\makeatletter
+\def\maxwidth{\ifdim\Gin@nat@width>\linewidth\linewidth\else\Gin@nat@width\fi}
+\def\maxheight{\ifdim\Gin@nat@height>\textheight\textheight\else\Gin@nat@height\fi}
+\makeatother
+% Scale images if necessary, so that they will not overflow the page
+% margins by default, and it is still possible to overwrite the defaults
+% using explicit options in \includegraphics[width, height, ...]{}
+\setkeys{Gin}{width=\maxwidth,height=\maxheight,keepaspectratio}
+% Set default figure placement to htbp
+\makeatletter
+\def\fps@figure{htbp}
+\makeatother
+\setlength{\emergencystretch}{3em} % prevent overfull lines
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\setcounter{secnumdepth}{-\maxdimen} % remove section numbering
+\ifLuaTeX
+  \usepackage{selnolig}  % disable illegal ligatures
+\fi
+\IfFileExists{bookmark.sty}{\usepackage{bookmark}}{\usepackage{hyperref}}
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{} % add URL line breaks if available
+\urlstyle{same}
+\hypersetup{
+  pdftitle={3D Solar System in C++17 and OpenGL 3.3},
+  colorlinks=true,
+  linkcolor={blue},
+  filecolor={Maroon},
+  citecolor={Blue},
+  urlcolor={blue},
+  pdfcreator={LaTeX via pandoc}}
+
+\title{3D Solar System in C++17 and OpenGL 3.3}
+\usepackage{etoolbox}
+\makeatletter
+\providecommand{\subtitle}[1]{% add subtitle to \maketitle
+  \apptocmd{\@title}{\par {\large #1 \par}}{}{}
+}
+\makeatother
+\subtitle{Computer Graphics mini-project report}
+\author{}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+{
+\hypersetup{linkcolor=black}
+\setcounter{tocdepth}{3}
+\tableofcontents
+}
+\hypertarget{introduction-objectives}{%
+\section{1. Introduction \& objectives}\label{introduction-objectives}}
+
+This project is a real-time, interactive 3D model of the Solar System.
+It is written in \textbf{C++17} on the \textbf{OpenGL 3.3 core profile},
+with GLFW (window and input), GLAD (function loader), GLM (maths) and
+stb\_image (textures).
+
+The objectives, taken from the assignment, are:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Model the Sun, the eight planets (and the Moon) as 3D spheres with a
+  readable, non-linear scale.
+\item
+  Give every body its own colour \textbf{and} texture, with a fallback
+  if an image is missing.
+\item
+  Surround the scene with a visible starfield.
+\item
+  Light the scene from the Sun (a point light) with ambient + diffuse +
+  specular shading.
+\item
+  Show the day/night terminator on Earth.
+\item
+  Cast shadows between bodies with shadow mapping.
+\item
+  Use per-planet material parameters.
+\item
+  Animate the orbits at speeds that follow the real periods.
+\item
+  Spin each planet on its own tilted axis.
+\item
+  Provide an orbit camera with zoom and smooth motion that stays
+  coherent from any viewpoint.
+\item
+  Pause and resume all motion with Space.
+\item
+  Render correctly from every viewpoint: depth, culling, near/far
+  planes, resizing.
+\end{enumerate}
+
+All 12 requirements are implemented. §14 maps each one to the file and
+function that implements it. The program was compiled and run, and the
+screenshots in §11 are real frames produced by the program itself (see
+§11 for how).
+
+\hypertarget{architecture-overview}{%
+\section{2. Architecture overview}\label{architecture-overview}}
+
+\begin{verbatim}
+                 +-------------------- main.cpp --------------------+
+                 | GLFW window + GL 3.3 context, GLAD, input        |
+                 | callbacks, main loop (dt), CLI screenshot mode   |
+                 +-----------+---------------------------+----------+
+                             |                           |
+                       Camera (orbit)              SolarSystem (scene)
+                       yaw/pitch/dist,             owns everything below,
+                       smoothing, clamps           update(dt), render()
+                                                         |
+       +-------------+-------------+-----------+---------+---------+
+       |             |             |           |                   |
+    Planet x10     Mesh          Shader x4   ShadowMap           Texture
+  orbit + spin   sphere, ring,   planet,     depth cube map      stb_image +
+  model matrices circle, stars   sun, skybox, FBO, 6 face        procedural
+  (orbit pivot)  VAO/VBO/EBO     depth       matrices            fallback
+       \______________________ Config.h: every constant + body table ______/
+\end{verbatim}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.2500}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.7500}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+File
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Responsibility
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{src/Config.h} & The single configuration section. It holds the
+window, projection planes, camera limits, the time/size scaling laws,
+lighting, shadow settings, the star count, and the table of bodies (real
+NASA data + look: texture, colour, material). \\
+\texttt{src/main.cpp} & Creates the context (3.3 core, 4× MSAA, VSync).
+Handles input (mouse drag, wheel, keys), the delta-time main loop, the
+FPS in the title, the resize callback, and headless screenshots. \\
+\texttt{src/Camera.*} & Orbit camera: spherical coordinates, exponential
+smoothing, zoom/pitch clamps, focus transitions, per-body keep-out
+spheres, view/projection matrices. \\
+\texttt{src/Planet.*} & One body: orbital angle, spin angle, tilt.
+Builds the model matrices with the orbital pivot technique. Owns its
+textures (and its ring). \\
+\texttt{src/SolarSystem.*} & Scene setup from \texttt{Config.h}, the
+per-frame \texttt{update(dt)}, and the five render passes (shadow,
+stars, Sun, orbit paths, planets, rings). \\
+\texttt{src/Mesh.*} & RAII VAO/VBO/EBO plus generators: UV sphere, ring
+annulus, orbit circle, point cloud. \\
+\texttt{src/Shader.*} & RAII GLSL program. Compile/link errors throw
+with the driver log. Typed uniform setters. \\
+\texttt{src/Texture.*} & RAII 2D texture (sRGB, mipmaps), stb\_image
+loader, procedural generator. \\
+\texttt{src/ShadowMap.*} & Depth cube-map framebuffer and the six
+light-space matrices. \\
+\texttt{shaders/*.vert/.frag} & \texttt{planet} (Blinn-Phong + shadows +
+night side), \texttt{sun} (emissive), \texttt{skybox} (stars),
+\texttt{depth} (shadow pass). \\
+\texttt{tests/test\_scene.cpp} & Self-test of the maths, runnable
+without a GPU. \\
+\end{longtable}
+
+Every GPU resource (program, buffer, texture, framebuffer) belongs to
+exactly one move-only RAII object. Destruction order is guaranteed: the
+scene is destroyed before the window and the GLFW session, so no GL
+object outlives its context. All headers use \texttt{\#pragma\ once},
+and no raw \texttt{new}/\texttt{delete} is used.
+
+\hypertarget{modelling-techniques}{%
+\section{3. Modelling techniques}\label{modelling-techniques}}
+
+\hypertarget{uv-sphere-tessellation}{%
+\subsection{3.1 UV-sphere tessellation}\label{uv-sphere-tessellation}}
+
+Every body uses one shared unit sphere (\texttt{Mesh::makeSphere}) with
+64 stacks × 128 sectors (8 385 vertices, 16 384 triangles). For stack
+\emph{i} and sector \emph{j}:
+
+\[\varphi = \pi\,\tfrac{i}{\text{stacks}},\quad \theta = 2\pi\,\tfrac{j}{\text{sectors}},\quad
+\mathbf p = (\sin\varphi\cos\theta,\ \cos\varphi,\ -\sin\varphi\sin\theta),\quad
+\mathbf n = \mathbf p,\quad (u,v)=\left(\tfrac{j}{\text{sectors}}, \tfrac{i}{\text{stacks}}\right)\]
+
+\begin{itemize}
+\tightlist
+\item
+  The minus sign on \emph{z} makes longitude grow counter-clockwise seen
+  from the north (+Y). That is the direction of prograde rotation, so
+  equirectangular maps are not mirrored. You can check this in the
+  screenshots: Australia lies south-east of Asia, and Jupiter's Great
+  Red Spot is in the southern hemisphere.
+\item
+  The seam column is duplicated (u = 0 and u = 1). Each quad becomes two
+  triangles \texttt{(k1,\ k2,\ k1+1)} and \texttt{(k1+1,\ k2,\ k2+1)},
+  both counter-clockwise seen from outside, which is what back-face
+  culling needs. Pole rows produce degenerate triangles, which the GPU
+  drops.
+\item
+  Because the mesh is a unit sphere, the normal is the position. Each
+  body scales the sphere in its model matrix.
+\end{itemize}
+
+Rings (\texttt{Mesh::makeRing}) are a flat annulus in the XZ plane
+between 1.2 and 2.3 planet radii. They use \emph{u} = radial position,
+which matches the 1-D ring texture. Orbit paths are a 256-segment unit
+circle drawn as \texttt{GL\_LINE\_LOOP} and scaled by the orbit radius.
+
+\hypertarget{scale-strategy}{%
+\subsection{3.2 Scale strategy}\label{scale-strategy}}
+
+At true scale the planets would be invisible: Earth would be 1/23 000 of
+its orbit radius. Linear rescaling also fails, because Jupiter's orbit
+would be 130× Mercury's. The project therefore uses \textbf{power laws},
+which compress large ranges but \textbf{keep the ordering}:
+
+\[r_\text{vis} = 1.0\left(\frac{r_\text{km}}{6371}\right)^{0.5},\qquad
+d_\text{vis} = 24\,a_\text{AU}^{\;0.5}\]
+
+Two documented exceptions apply. The Sun's radius is fixed at 5 (the law
+would give 10.5 and swallow Mercury). The Moon's distance is fixed at 2
+(the law would put it inside Earth).
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 18\tabcolsep) * \real{0.1000}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 18\tabcolsep) * \real{0.1000}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 18\tabcolsep) * \real{0.1000}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 18\tabcolsep) * \real{0.1000}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 18\tabcolsep) * \real{0.1000}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 18\tabcolsep) * \real{0.1000}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 18\tabcolsep) * \real{0.1000}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 18\tabcolsep) * \real{0.1000}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 18\tabcolsep) * \real{0.1000}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 18\tabcolsep) * \real{0.1000}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Body
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+real radius (km)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+r\_vis
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+a (AU)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+d\_vis
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+T orbit (d)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+T\_vis (s)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+T rot (h)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+spin\_vis (s)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+tilt
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Sun & 696 340 & 5.00 & --- & 0 & --- & --- & 609.1 & 25.2 & 7.25° \\
+Mercury & 2 439.7 & 0.62 & 0.387 & 14.93 & 87.97 & 19.6 & 1 407.6 & 38.3
+& 0.03° \\
+Venus & 6 051.8 & 0.97 & 0.723 & 20.41 & 224.7 & 31.4 & 5 832.5 & 78.1 &
+177.4° \\
+Earth & 6 371 & 1.00 & 1.000 & 24.00 & 365.26 & 40.0 & 23.93 & 5.0 &
+23.44° \\
+Mars & 3 389.5 & 0.73 & 1.524 & 29.63 & 686.98 & 54.9 & 24.62 & 5.1 &
+25.19° \\
+Jupiter & 69 911 & 3.31 & 5.203 & 54.74 & 4 332.6 & 137.8 & 9.93 & 3.2 &
+3.13° \\
+Saturn & 58 232 & 3.02 & 9.537 & 74.12 & 10 759 & 217.1 & 10.66 & 3.3 &
+26.73° \\
+Uranus & 25 362 & 2.00 & 19.19 & 105.14 & 30 689 & 366.6 & 17.24 & 4.2 &
+97.77° \\
+Neptune & 24 622 & 1.97 & 30.07 & 131.61 & 60 182 & 513.4 & 16.11 & 4.1
+& 28.32° \\
+Moon & 1 737.4 & 0.52 & (Earth) & 2.00 & 27.32 & 10.9 & locked & 10.9 &
+1.54° \\
+\end{longtable}
+
+The self-test verifies that, with Saturn's rings and the Moon's orbit
+included, \textbf{no two bodies can ever touch} and Mercury never
+reaches the Sun.
+
+\hypertarget{starfield}{%
+\subsection{3.3 Starfield}\label{starfield}}
+
+Requirement 3 is met with a ``skybox of points'': 9 000 stars
+(\texttt{makeStarfield} in \texttt{SolarSystem.cpp}) are directions on
+the unit sphere.
+
+\begin{itemize}
+\tightlist
+\item
+  60 \% are spread uniformly (\emph{z} uniform in {[}−1, 1{]}, azimuth
+  uniform; this is the correct way to get a uniform density on a
+  sphere).
+\item
+  40 \% are packed around a great circle tilted 60° from the ecliptic,
+  with a Gaussian spread of 0.12, which suggests the Milky Way.
+\item
+  Brightness follows \texttt{u\^{}4} (many faint stars, few bright
+  ones). It sets both the point size (1--4 px) and the intensity. Colour
+  is drawn from five stellar classes, from blue-white to orange.
+\item
+  \texttt{skybox.vert} draws them with the \textbf{view matrix stripped
+  of its translation} and outputs \texttt{gl\_Position\ =\ clip.xyww}.
+  After the perspective divide the depth is exactly 1.0, so the stars
+  sit on the far plane, behind everything, and are never clipped.
+  \texttt{skybox.frag} turns each \texttt{GL\_POINTS} sprite into a soft
+  disc using \texttt{gl\_PointCoord}. A small per-star sinusoid makes
+  the stars twinkle.
+\end{itemize}
+
+\hypertarget{transformations}{%
+\section{4. Transformations}\label{transformations}}
+
+\hypertarget{the-pipeline}{%
+\subsection{4.1 The pipeline}\label{the-pipeline}}
+
+For every vertex, \texttt{planet.vert} computes
+
+\[\mathbf p_\text{clip} = P\;V\;M\;\mathbf p_\text{local}\]
+
+where \emph{M} (model) takes the unit sphere to world space, \emph{V}
+(view) takes world space to camera space, and \emph{P} (projection)
+takes camera space to clip space. GLM matrices are column-major and act
+on column vectors, so \textbf{the right-most matrix is applied first}.
+
+\hypertarget{model-matrix-scale-spin-tilt-orbit}{%
+\subsection{4.2 Model matrix: scale → spin → tilt →
+orbit}\label{model-matrix-scale-spin-tilt-orbit}}
+
+\texttt{Planet::modelMatrix()} builds
+
+\[M = \underbrace{T(\mathbf c)\,R_y(\alpha)\,T(d,0,0)\,R_y(-\alpha)}_{\text{orbit (pivot)}}\;
+      R_z(\varepsilon)\;R_y(\omega)\;S(r)\]
+
+Read from right to left:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{S(r)}: scale the unit sphere to the body's visual radius.
+\item
+  \textbf{R\_y(ω)}: spin about the body's own Y axis by the rotation
+  angle ω.
+\item
+  \textbf{R\_z(ε)}: tilt that axis by the obliquity ε. Venus (177°) and
+  Uranus (98°) use a tilt greater than 90°, which turns their spin
+  retrograde (IAU convention). Rotation periods therefore stay positive.
+\item
+  \textbf{Orbit}: place the body on its orbit around the parent position
+  \textbf{c} (the Sun at the origin, or Earth for the Moon).
+\end{enumerate}
+
+Spin must be applied \emph{before} tilt. Otherwise the planet would spin
+about the world's Y axis and the tilted axis would wobble around it.
+
+\hypertarget{the-orbital-pivot-technique}{%
+\subsection{4.3 The orbital pivot
+technique}\label{the-orbital-pivot-technique}}
+
+The orbit part (\texttt{orbitPivot} in \texttt{Planet.cpp}) is the
+classic \emph{rotate-then-translate} construction:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{T(c)} moves the pivot onto the parent.
+\item
+  \textbf{R\_y(α)} rotates the coordinate frame about the parent by the
+  orbital angle α.
+\item
+  \textbf{T(d,0,0)} pushes the body out along the \emph{rotated} X axis,
+  so it now lies on a circle of radius \emph{d}.
+\item
+  \textbf{R\_y(−α)} undoes the frame rotation for the body itself.
+\end{itemize}
+
+Without the last factor the body would turn once per orbit around the
+Sun's axis, like a tidally locked moon, and its tilted axis would sweep
+around (no seasons). With it, the product of the rotations is the
+identity, so the net transform is a pure translation:
+
+\[T(\mathbf c)\,R_y(\alpha)\,T(d,0,0)\,R_y(-\alpha) = T\big(\mathbf c + R_y(\alpha)\,(d,0,0)^T\big)
+= T\big(\mathbf c + (d\cos\alpha,\,0,\,-d\sin\alpha)\big)\]
+
+The axis therefore keeps a fixed direction in space all year round,
+which is what produces seasons. The self-test checks this identity
+numerically. The Moon is the deliberate exception:
+\texttt{tidallyLocked} sets its spin equal to its orbital angle, so the
+same hemisphere always faces Earth. Saturn's ring uses the same matrix
+without the spin factor (\texttt{ringMatrix}), so it lies in the tilted
+equatorial plane.
+
+Normals are transformed by the \textbf{normal matrix}
+\((M_{3\times3}^{-1})^T\), computed on the CPU. For the uniformly scaled
+spheres it equals the rotation, but it stays correct for any model
+matrix.
+
+\hypertarget{view-and-projection}{%
+\subsection{4.4 View and projection}\label{view-and-projection}}
+
+The view matrix is \texttt{glm::lookAt(eye,\ centre,\ up=(0,1,0))}: the
+inverse of the camera's world transform, built from an orthonormal basis
+(forward = normalise(centre − eye), right = forward × up, true up =
+right × forward). Pitch is clamped to ±89°, so \emph{up} is never
+parallel to \emph{forward} and the basis never degenerates.
+
+The projection is \texttt{glm::perspective(45°,\ aspect,\ 0.1,\ 2000)}.
+It maps the view frustum to the clip cube. The aspect ratio is always
+the current framebuffer width / height (§8).
+
+\hypertarget{lighting}{%
+\section{5. Lighting}\label{lighting}}
+
+\hypertarget{point-light-and-blinn-phong}{%
+\subsection{5.1 Point light and
+Blinn-Phong}\label{point-light-and-blinn-phong}}
+
+The Sun is a \textbf{point light} at its own position (the origin).
+\texttt{planet.frag} computes everything in world space:
+
+\[\mathbf L = \frac{\mathbf x_\text{light}-\mathbf x}{\lVert\cdot\rVert},\quad
+\mathbf V = \frac{\mathbf x_\text{eye}-\mathbf x}{\lVert\cdot\rVert},\quad
+\mathbf H = \frac{\mathbf L+\mathbf V}{\lVert\mathbf L+\mathbf V\rVert}\]
+
+\[I = k_a\,\mathbf C \;+\; (1-s)\;\text{att}(d)\;\mathbf I_\text{sun}\Big(k_d\,\max(\mathbf N\!\cdot\!\mathbf L,0)\,\mathbf C
+\;+\; k_s\,\max(\mathbf N\!\cdot\!\mathbf H,0)^{n}\Big)\]
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{C} is the albedo (texture, or the flat colour when V is
+  pressed).
+\item
+  \(k_a, k_d, k_s, n\) come from each body's \texttt{Material}
+  (requirement 7). Examples: Earth has \(k_s = 0.6\), \(n = 48\) (ocean
+  glint); Mercury has \(k_s = 0.05\), \(n = 8\) (dusty rock); the gas
+  giants have \(k_s = 0.10\).
+\item
+  \emph{s} is the shadow factor (§5.3).
+\item
+  \(\text{att}(d) = 1/(1 + 0.0025 d + 0.00002 d^2)\). This is a
+  deliberately mild attenuation. A physical \(1/d^2\) would make Neptune
+  900× darker than Mercury at these compressed distances.
+\item
+  Blinn-Phong's half vector \textbf{H} avoids Phong's artefacts when the
+  angle between view and reflection exceeds 90°, and it is cheaper.
+\item
+  Earth's specular term is masked to the oceans (blue-dominant albedo),
+  so continents stay matte. This is visible as the bright glint in
+  screenshot 3.
+\item
+  A thin ``atmosphere'' rim, \((1-\mathbf N\cdot\mathbf V)^3\), is added
+  on the sunlit side of bodies that have one (Venus, Earth, Mars,
+  Uranus, Neptune).
+\item
+  Textures are uploaded as \textbf{sRGB} (\texttt{GL\_SRGB8\_ALPHA8}),
+  so sampling returns linear values. Lighting is done in linear space,
+  and the result is gamma-encoded (\texttt{pow(c,\ 1/2.2)}) in the
+  shader. This gives a physically plausible fall-off across the
+  terminator on every driver.
+\end{itemize}
+
+The Sun itself is drawn with \texttt{sun.frag}: it is \textbf{emissive}
+(not lit) and applies limb darkening, \(0.45 + 0.55\,\mu^{0.45}\) with a
+reddening toward the edge, so the disc reads as a sphere.
+
+\hypertarget{daynight-terminator-requirement-5}{%
+\subsection{5.2 Day/night terminator (requirement
+5)}\label{daynight-terminator-requirement-5}}
+
+The terminator follows directly from the lighting model: it is the curve
+\textbf{N·L = 0}. The diffuse term goes to zero there and the night side
+keeps only the ambient term (\(k_a = 0.015\) for Earth). On top of this,
+Earth has an emissive \textbf{night map} (city lights), blended in with
+
+\[w_\text{night} = 1 - \text{smoothstep}(-0.15,\ 0.10,\ \mathbf N\cdot\mathbf L)\]
+
+The lights are fully on in the night hemisphere, fade out through a
+twilight band, and are absent on the day side (screenshot 3). Because
+\textbf{N·L} is evaluated per fragment with the real Sun direction, the
+terminator moves correctly as Earth spins and orbits.
+
+\hypertarget{shadow-mapping-requirement-6}{%
+\subsection{5.3 Shadow mapping (requirement
+6)}\label{shadow-mapping-requirement-6}}
+
+A point light sees in every direction, so a single 2-D shadow map is not
+enough. The project uses an \textbf{omnidirectional shadow map}: a depth
+\textbf{cube map} (6 faces of 2048², \texttt{ShadowMap}).
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{Shadow pass} (\texttt{renderShadowPass}). For each face,
+  render all bodies except the Sun into that face. Each face uses a 90°
+  perspective matrix (aspect 1, near 1, far 160) and a \texttt{lookAt}
+  along ±X, ±Y or ±Z, using the cube-map orientation convention.
+  \texttt{depth.frag} writes the \textbf{linear distance}
+  \texttt{length(x\ −\ light)\ /\ far} instead of the perspective depth.
+  That gives the same metric on all six faces and an even precision
+  distribution.
+\item
+  \textbf{Lighting pass}. \texttt{planet.frag} uses the
+  light-to-fragment vector as the cube-map lookup direction and compares
+  \texttt{length(x\ −\ light)} with the stored distance.
+\item
+  \textbf{Soft edges}. The cube is sampled through a
+  \texttt{samplerCubeShadow} with \texttt{GL\_COMPARE\_REF\_TO\_TEXTURE}
+  and \texttt{GL\_LINEAR}. Each lookup is therefore a hardware-filtered
+  2×2 comparison. Twenty such taps, spread over about 1.5 texels,
+  produce a smooth penumbra. The first version used plain
+  \texttt{NEAREST} depth reads and showed visible texel staircases on
+  eclipse edges. Switching to hardware comparison fixed them (this issue
+  was found while checking the screenshots).
+\item
+  \textbf{Acne control}. (a) The shadow pass culls \textbf{front} faces,
+  so each sphere stores its far side and its lit side can never
+  self-shadow. (b) A slope-scaled bias,
+  \(b = 0.04\,(1 + 2(1 - \mathbf N\cdot\mathbf L))\) world units,
+  handles grazing angles where one texel spans more depth.
+\end{enumerate}
+
+Visible results: \textbf{solar eclipses} (the Moon's shadow on Earth,
+screenshot 4), \textbf{lunar eclipses} (Earth's shadow on the Moon,
+screenshots 5--6), Saturn's shadow on its rings (screenshot 7) and inner
+planets transiting the Sun.
+
+\textbf{Limitations for a point light at the Sun.}
+
+\begin{itemize}
+\tightlist
+\item
+  Six render passes per frame (cheap here: 9 spheres, but the cost
+  scales as 6 × objects).
+\item
+  Texel size grows linearly with distance (about distance/1024 world
+  units). Shadows are crisp at Earth (0.02 units) but coarser at Neptune
+  (0.13). Nothing casts shadows that far out, so this is harmless.
+\item
+  The Sun is modelled as a point. A real Sun has an angular size, which
+  gives a geometric penumbra whose width depends on the distance ratio.
+  Here the penumbra width is a fixed PCF kernel, not physical.
+\item
+  The far plane (160) bounds the shadowed region. The self-test asserts
+  it covers Neptune.
+\item
+  The rings receive shadows but do not cast them (they are alpha-blended
+  and excluded from the depth pass, so the planet would otherwise be
+  shadowed by fully transparent gaps).
+\item
+  The Moon orbits in the ecliptic plane (the real orbit is inclined
+  5.1°), so eclipses happen every lunar month instead of twice a year.
+  This is a deliberate simplification that makes shadows easy to
+  observe.
+\end{itemize}
+
+\hypertarget{animation}{%
+\section{6. Animation}\label{animation}}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Delta-time.} The main loop measures
+  \texttt{dt\ =\ now\ −\ last} with \texttt{glfwGetTime()}. Every motion
+  is \texttt{angle\ +=\ speed\ ×\ dt}, which is independent of frame
+  rate. \texttt{dt} is clamped to 0.1 s so that a stall (dragging the
+  window, a breakpoint) does not make the planets jump.
+\item
+  \textbf{Period scaling.} Real periods are compressed with the same
+  kind of power law as sizes:
+\end{itemize}
+
+\[T_\text{orbit,vis} = 40\,\text{s}\left(\frac{T_\text{days}}{365.256}\right)^{0.5},\qquad
+T_\text{spin,vis} = 5\,\text{s}\left(\frac{T_\text{hours}}{23.934}\right)^{0.5}\]
+
+Angular speed is \(\omega = 2\pi / T_\text{vis}\) (rad/s). The ordering
+of all periods is preserved: Mercury laps the Sun every 19.6 s and
+Neptune every 8.6 min. A linear scale that kept Neptune moving would
+make Mercury a blur. Orbits and spins use separate references, because a
+real day is 1/365 of a year and would be invisible at the same scale. *
+\textbf{Time control.} \texttt{+}/\texttt{−} multiply \texttt{dt} by a
+time scale between 0.125 and 16. * \textbf{Pause / resume (requirement
+11).} \textbf{Space} toggles \texttt{SolarSystem::paused\_}. When it is
+set, \texttt{update()} returns before touching any body, so
+\textbf{both} orbital angles and spin angles freeze, together with the
+Moon. The camera and star twinkle keep running, so the paused scene can
+still be explored. Resuming continues from the same angles, because no
+wall-clock time is used. \texttt{T} and \texttt{R} freeze only
+revolution or only rotation (optional part of the requirement). * Angles
+are wrapped to {[}0, 2π) every update to keep float precision over long
+sessions. * Bodies are stored parents-first, so the Moon is updated
+after Earth and uses Earth's new position in the same frame (no
+one-frame lag).
+
+\hypertarget{camera-implementation}{%
+\section{7. Camera implementation}\label{camera-implementation}}
+
+The orbit camera (\texttt{Camera}) stores \textbf{yaw} ψ, \textbf{pitch}
+θ and \textbf{distance} ρ around a look-at centre \textbf{c}:
+
+\[\mathbf{eye} = \mathbf c + \rho\,(\cos\theta\cos\psi,\ \sin\theta,\ \cos\theta\sin\psi)\]
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Orbit}: mouse drag (0.25°/px) or the arrow keys (70°/s) change
+  the \emph{target} yaw and pitch. Pitch is clamped to ±89°.
+\item
+  \textbf{Zoom}: the mouse wheel multiplies the target distance by 1.12
+  per notch. W/S do the same continuously. Multiplicative zoom feels
+  uniform between 1.5 and 450 units. Distance is clamped to
+  \texttt{{[}d\_min,\ 450{]}} with d\_min = 2.5·radius of the focused
+  body. Around the Sun d\_min is 12.5, which is 7.5 units above its
+  surface and far beyond the 0.1 near plane. A body with a satellite
+  also keeps the camera outside that satellite's orbit: d\_min =
+  max(2.5·r, 1.15·(orbit + r\_satellite)). For Earth this gives 2.9
+  instead of 2.5, so following Earth at maximum zoom never puts the eye
+  inside the Moon.
+\item
+  \textbf{Smooth movement}: each frame, current values move toward
+  targets by \(\alpha = 1 - e^{-8\,dt}\). This exponential smoothing is
+  frame-rate independent and has no overshoot.
+\item
+  \textbf{Focus (keys 0--9)}: on a focus change, the old centre is
+  stored as an offset relative to the new body. The offset decays with
+  the same α, so the view glides to the planet and then tracks it
+  \textbf{exactly}, with no lag even though the planet keeps moving.
+\item
+  \textbf{Keep-out spheres}: when you follow a body, the eye can still
+  swing through \emph{another} one, for example through the Sun while
+  following Mercury from the far side, or through a moving Moon. After
+  the eye is computed, it is tested against one sphere per body (centre
+  = body position, radius = 1.6·body radius). If it lies inside one, it
+  is pushed out radially to that sphere's surface. The self-test
+  reproduces the worst case (Mercury viewed through the Sun at exactly
+  its orbital distance) and checks the eye stays outside.
+\end{itemize}
+
+\hypertarget{visual-coherence}{%
+\section{8. Visual coherence}\label{visual-coherence}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.2353}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.7647}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Issue
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Measure
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Hidden surfaces & \texttt{GL\_DEPTH\_TEST} with a 24-bit depth buffer.
+\texttt{GL\_LEQUAL} lets the stars sit exactly on the far plane. \\
+Back faces & \texttt{GL\_CULL\_FACE} / \texttt{GL\_BACK} with CCW
+winding (verified in §3.1). Culling is disabled only for the two-sided
+ring and inverted (front culling) in the shadow pass. \\
+Transparency & The ring is drawn last, alpha-blended, depth-tested but
+with depth writes off, so it is hidden behind Saturn yet lets Saturn
+show through its gaps. Stars are additive and never write depth. \\
+Near / far planes & near 0.1, far 2000. The near plane is below the
+closest possible surface distance (0.93 units at Mercury's minimum
+zoom). The far plane exceeds the maximum eye distance plus Neptune's
+orbit (≈ 585). Depth resolution is about d²/(near·2²⁴): 0.04 units at
+250 units from the eye and 0.2 at the extreme 585. Both are below the
+smallest gap between two surfaces (0.48, Earth--Moon), so \textbf{no
+z-fighting} is possible. Orbit lines are separate geometry and are
+depth-tested against the planets. \\
+Resize / aspect & The framebuffer-size callback stores the new size.
+Each frame calls \texttt{glViewport} and rebuilds the projection with
+\texttt{aspect\ =\ width/height}, so nothing stretches. A minimised
+window (0×0) is detected, and the loop waits for events instead of
+dividing by zero. HiDPI is handled because the \emph{framebuffer} size
+is used, not the window size. \\
+Anti-aliasing & 4× MSAA (\texttt{GLFW\_SAMPLES}), mipmapped textures,
+and soft round star sprites. \\
+Gamma & Linear lighting with explicit gamma encoding in every shader
+gives the same look on every driver. \\
+\end{longtable}
+
+\hypertarget{controls}{%
+\section{9. Controls}\label{controls}}
+
+\begin{longtable}[]{@{}ll@{}}
+\toprule\noalign{}
+Input & Action \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Left-drag / arrow keys & Orbit camera \\
+Wheel, W/S, PgUp/PgDn & Zoom \\
+0 / 1--8 / 9 & Focus Sun / planets / Moon \\
+C & Reset camera \\
+\textbf{Space} & \textbf{Pause / resume all motion} \\
+T / R & Toggle orbital motion / axial rotation \\
++ / − & Simulation speed ×2 / ×½ \\
+K / O / V & Shadows / orbit paths / textures vs flat colours \\
+P / H / Esc & Screenshot / help / quit \\
+\end{longtable}
+
+\hypertarget{build-run}{%
+\section{10. Build \& run}\label{build-run}}
+
+Dependencies use \textbf{one approach: CMake FetchContent}. GLFW 3.4,
+GLM 1.0.1 and a pinned stb commit are downloaded as tarballs on the
+first configure. GLAD's \emph{generated} OpenGL 3.3 core loader (no
+extensions) is plain C source committed in \texttt{external/glad}.
+Nothing needs to be installed except a compiler and CMake (plus the X11
+development headers on Linux).
+
+\begin{verbatim}
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release      # Windows: -G "Visual Studio 17 2022" -A x64
+cmake --build build --config Release
+./build/SolarSystem            (Windows: build\Release\SolarSystem.exe)
+ctest --test-dir build -C Release                   # 12-check self-test
+\end{verbatim}
+
+\textbf{Verification performed.} The project was built from a clean tree
+on Ubuntu 24.04 (GCC 13, CMake 3.28) with
+\texttt{-Wall\ -Wextra\ -Wpedantic}: \textbf{0 warnings}, self-test
+12/12 passed. It was then run under Xvfb with Mesa llvmpipe (OpenGL 4.5
+core, which accepts 3.3 core programs) to produce the screenshots below.
+The Windows/MSVC build uses the same CMake script with
+\texttt{/W4\ /permissive-}.
+
+\hypertarget{results}{%
+\section{11. Results}\label{results}}
+
+All images are 1280×720 frames rendered by the program itself in
+headless mode (\texttt{-\/-screenshot}, see README). They are not
+mock-ups.
+
+\begin{figure}
+\centering
+\includegraphics[width=0.88\textwidth,height=\textheight]{docs/screenshots/01_overview.png}
+\caption{1 · Overview: Sun, 8 planets, the Moon, orbit paths and the
+starfield (default camera).}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.88\textwidth,height=\textheight]{docs/screenshots/02_inner.png}
+\caption{2 · Inner system. Mercury, between camera and Sun, shows its
+unlit side; Venus, Earth+Moon, Mars, Jupiter and Saturn with rings.}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.88\textwidth,height=\textheight]{docs/screenshots/03_earth_terminator.png}
+\caption{3 · Day/night terminator on Earth: city lights on the night
+side, ocean-only specular glint, atmosphere rim, and the Moon's own
+terminator.}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.88\textwidth,height=\textheight]{docs/screenshots/04_solar_eclipse.png}
+\caption{4 · Solar eclipse: the Moon's shadow on Africa and Arabia, with
+a soft penumbra from the hardware-filtered PCF.}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.88\textwidth,height=\textheight]{docs/screenshots/05_lunar_eclipse.png}
+\caption{5 · Lunar eclipse (shadows on): the Moon sits in Earth's shadow
+and only ambient light remains.}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.88\textwidth,height=\textheight]{docs/screenshots/06_lunar_eclipse_noshadow.png}
+\caption{6 · Same frame with shadows off (K): the Moon is fully lit,
+which shows the shadow map is doing the work in image 5.}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.88\textwidth,height=\textheight]{docs/screenshots/07_saturn.png}
+\caption{7 · Saturn: tilted, alpha-blended rings in the equatorial
+plane, with Saturn's shadow cast on the rings.}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.88\textwidth,height=\textheight]{docs/screenshots/08_jupiter.png}
+\caption{8 · Jupiter: real texture (Great Red Spot in the south confirms
+correct UV orientation), 3.1° tilt.}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.88\textwidth,height=\textheight]{docs/screenshots/09_flat_colours.png}
+\caption{9 · Flat per-planet colours (V): requirement 2's colour mode,
+same lighting and shadows.}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.88\textwidth,height=\textheight]{docs/screenshots/10_uranus.png}
+\caption{10 · Uranus: Blinn-Phong highlight on an ice giant
+(\(k_s = 0.25\), \(n = 32\)).}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.88\textwidth,height=\textheight]{docs/screenshots/11_procedural_fallback.png}
+\caption{11 · Fallback: the same scene started with an empty assets/
+folder. Every texture is generated procedurally.}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.88\textwidth,height=\textheight]{docs/screenshots/12_procedural_earth.png}
+\caption{12 · Procedural Earth: noise continents, ice caps and generated
+city lights on land only (same seed as the day map).}
+\end{figure}
+
+\hypertarget{limitations-possible-improvements}{%
+\section{12. Limitations \& possible
+improvements}\label{limitations-possible-improvements}}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Orbits are circles in one plane.} Real orbits are ellipses
+  (Mercury e = 0.21) with inclinations. Kepler's equation could position
+  bodies on ellipses, and an inclination rotation could be applied in
+  \texttt{orbitPivot}.
+\item
+  \textbf{Scale is not physical.} The power laws preserve order, not
+  ratios. A ``true scale'' toggle with a logarithmic depth buffer would
+  be an instructive comparison.
+\item
+  \textbf{Shadows}: no physical penumbra (point light), rings do not
+  cast shadows, and six passes per frame. A single-pass cube render with
+  a geometry shader or layered rendering, or alpha-tested ring shadows,
+  would improve this.
+\item
+  \textbf{No HDR/bloom.} The Sun's glow could use an HDR target with a
+  bloom pass and tone mapping, plus a corona billboard.
+\item
+  \textbf{No clouds or normal maps} for Earth. A second, slowly rotating
+  cloud sphere and normal/specular maps would add realism.
+\item
+  \textbf{Moons}: only Earth's Moon is modelled. The data structure
+  (\texttt{parent} index) already supports more (Galilean moons, Titan).
+\item
+  \textbf{Text overlay}: status appears in the window title and console,
+  not on screen.
+\end{itemize}
+
+\hypertarget{conclusion}{%
+\section{13. Conclusion}\label{conclusion}}
+
+The program meets the 12 requirements with a small, modular code base of
+about 2 400 lines across C++, GLSL and CMake. Each concern has its own
+class and all GPU resources are owned by RAII objects. The scene uses
+real astronomical data, compressed by documented power laws so that
+every planet stays visible and moving. It is lit by a single physical
+light source, the Sun. Blinn-Phong shading, an emissive night side and
+omnidirectional shadow mapping produce visible, physically motivated
+effects: terminators, eclipses and ring shadows. The camera and the
+near/far planes are constrained so that the scene stays coherent from
+every reachable viewpoint. A self-test, real compilation and rendered
+screenshots were used to check the work, which is why the shadow-texel
+problem was found and fixed before delivery.
+
+\hypertarget{requirements-implementation}{%
+\section{14. Requirements →
+implementation}\label{requirements-implementation}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.0500}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3500}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.6000}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+\#
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Requirement
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Where
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+1 & Sun + 8 planets as spheres, non-linear scale &
+\texttt{Mesh::makeSphere} (Mesh.cpp); \texttt{cfg::visualRadius},
+\texttt{cfg::visualOrbitRadius}, \texttt{solarSystemBodies}
+(Config.h) \\
+2 & Per-planet colours \textbf{and} textures, fallback &
+\texttt{BodyConfig::color/texture} (Config.h); \texttt{loadOrGenerate},
+\texttt{generateProceduralPixels} (Texture.cpp);
+\texttt{uUseTexture}/\texttt{uColor} in planet.frag; \texttt{V} key \\
+3 & Starfield & \texttt{makeStarfield} (SolarSystem.cpp);
+\texttt{renderStars}; skybox.vert/.frag \\
+4 & Sun point light, Blinn-Phong ambient+diffuse+specular & planet.frag
+\texttt{main}; \texttt{setPlanetFrameUniforms} (SolarSystem.cpp);
+sun.frag (emissive) \\
+5 & Day/night terminator on Earth & planet.frag (N·L, night-map blend);
+\texttt{nightTexture} (Config.h) \\
+6 & Shadow mapping + limitations & \texttt{ShadowMap} (ShadowMap.cpp);
+\texttt{renderShadowPass}; depth.vert/.frag; \texttt{shadowFactor}
+(planet.frag); §5.3 \\
+7 & Per-planet materials & \texttt{Material} + table (Config.h);
+\texttt{uMaterial} uniforms in \texttt{renderPlanets} \\
+8 & Orbital animation, period-relative speeds &
+\texttt{visualOrbitPeriodSeconds} (Config.h); \texttt{Planet::update};
+\texttt{SolarSystem::update} \\
+9 & Axial rotation with tilt and speed &
+\texttt{visualSpinPeriodSeconds}; \texttt{Planet::modelMatrix}
+(R\_z(tilt)·R\_y(spin)) \\
+10 & Orbit camera, zoom, smooth motion, no clipping into the Sun or any
+body & \texttt{Camera::orbit/zoom/focusOn/update} (Camera.cpp),
+\texttt{SolarSystem::focusMinDistance/keepOutSpheres}; input in
+main.cpp \\
+11 & Space pauses/resumes orbit + rotation & \texttt{onKey} →
+\texttt{SolarSystem::togglePause}; early return in
+\texttt{SolarSystem::update}; T/R keys \\
+12 & Depth, culling, no z-fighting, resize & \texttt{configureGlState},
+\texttt{onFramebufferSize} (main.cpp); \texttt{SolarSystem::render}
+(viewport + aspect); near/far in Config.h \\
+\end{longtable}
+
+\emph{Texture credit: Solar System Scope
+(solarsystemscope.com/textures), CC BY 4.0, based on NASA imagery.
+Planetary data: NASA planetary fact sheets.}
+
+\end{document}

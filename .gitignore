@@ -1,0 +1,14 @@
+# Build output
+build/
+out/
+cmake-build-*/
+.vs/
+.vscode/
+*.user
+
+# Screenshots taken with the P key
+screenshot_*.png
+
+# Personal study guide (not part of the submission)
+Guide_Soutenance.md
+Guide_Soutenance.pdf
